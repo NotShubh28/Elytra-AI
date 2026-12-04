@@ -8,88 +8,72 @@
   <link rel="stylesheet" href="dock.css" />
 </head>
 <body>
+  <!-- Pure Black Connecting Screen (tiny circular white progress ring only) -->
+  <div id="connecting-screen" class="connecting-screen" aria-label="Connecting">
+    <div class="mini-spinner"></div>
+  </div>
+
   <div id="pattern-waves-bg" class="pattern-waves-bg" aria-hidden="true"></div>
 
-  <div class="app-shell">
+  <div class="app-shell" id="app-shell" hidden>
     <!-- Minimal Topbar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot" id="conn-dot"></span>
         <span class="brand-name" id="assistant-name">JARVIS</span>
-        <span class="brand-status" id="conn-label">CONNECTING</span>
-      </div>
-
-      <div class="state-pill" id="state-pill" data-state="LISTENING">
-        <span class="state-dot"></span>
-        <span id="state-label">LISTENING</span>
       </div>
 
       <div class="topbar-actions">
-        <button class="btn-pill" id="btn-mute" title="Mute / Unmute Microphone">Mic On</button>
-        <button class="btn-pill" id="btn-wake" title="Toggle Wake / Sleep">Wake</button>
+        <button class="btn-pill" id="btn-chats-drawer" title="Conversations">Chats</button>
+        <button class="btn-pill" id="btn-mute" title="Mute / Unmute Microphone">Mic</button>
+        <button class="btn-pill" id="btn-wake" title="Wake / Sleep">Wake</button>
         <button class="btn-pill" id="btn-ptt" title="Hold to Talk">PTT</button>
-        <button class="btn-pill btn-warn" id="btn-interrupt" title="Interrupt">Stop</button>
+        <button class="btn-pill btn-warn" id="btn-interrupt" title="Stop">Stop</button>
         <button class="btn-pill" id="btn-plan" title="Plan Mode">Plan</button>
-        <button class="btn-pill" id="btn-remote" title="Remote Dashboard">Remote</button>
-        <button class="btn-pill" id="btn-viewer-open" title="Open Media & Content Viewer" hidden>Viewer</button>
-        <button class="btn-pill" id="btn-settings" title="Settings & API Key">Settings</button>
+        <button class="btn-pill" id="btn-remote" title="Remote">Remote</button>
+        <button class="btn-pill" id="btn-viewer-open" title="Viewer" hidden>Viewer</button>
       </div>
     </header>
 
-    <!-- Local Backend Disconnected Banner -->
-    <div class="offline-banner" id="offline-banner" hidden>
-      <div class="offline-text">
-        <strong>Local PC Backend Offline</strong>
-        <span>Run the Elytra AI Backend on your PC (<code id="backend-url-label">http://127.0.0.1:8765</code>) to connect.</span>
+    <!-- Slide-over Conversations Drawer -->
+    <aside class="chat-drawer" id="chat-drawer" hidden>
+      <div class="rail-head">
+        <span>Chats</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-icon" id="btn-new-chat" title="New Chat">+</button>
+          <button class="btn-icon" id="btn-close-drawer" title="Close">&times;</button>
+        </div>
       </div>
-      <div class="offline-actions">
-        <input type="text" id="backend-port-input" value="8765" title="Local Backend Port" />
-        <button class="btn-primary btn-sm" id="btn-reconnect">Connect</button>
-      </div>
-    </div>
+      <div class="chat-list" id="chat-list"></div>
+    </aside>
 
     <!-- Main Standalone View Stage -->
     <main class="stage">
-      <!-- 1. CHAT PAGE -->
+      <!-- 1. CHAT PAGE (Orb Dead-Center) -->
       <section class="view active" id="view-chat">
-        <div class="chat-layout">
-          <aside class="chat-rail">
-            <div class="rail-head">
-              <span>Chats</span>
-              <button class="btn-icon" id="btn-new-chat" title="New Chat">+</button>
+        <div class="chat-center-wrap">
+          <div class="orb-center-stage">
+            <div id="crystalized-ball-root" class="crystalized-ball"></div>
+          </div>
+
+          <div class="chat-feed" id="chat-feed"></div>
+
+          <div class="composer">
+            <div class="file-pill" id="file-pill" hidden>
+              <span id="file-pill-name"></span>
+              <button id="btn-clear-file" title="Remove attachment">&times;</button>
             </div>
-            <div class="chat-list" id="chat-list"></div>
-          </aside>
-
-          <div class="chat-main">
-            <div class="orb-hero">
-              <div id="crystalized-ball-root" class="crystalized-ball"></div>
-              <div class="orb-caption">
-                <span id="orb-state-text">CONNECTING</span>
-                <span class="phone-tag" id="phone-badge" hidden>PHONE LINKED</span>
-              </div>
-            </div>
-
-            <div class="chat-feed" id="chat-feed"></div>
-
-            <div class="composer">
-              <div class="file-pill" id="file-pill" hidden>
-                <span id="file-pill-name"></span>
-                <button id="btn-clear-file" title="Remove attachment">&times;</button>
-              </div>
-              <div class="composer-row">
-                <label class="btn-attach" title="Attach file">
-                  <input type="file" id="file-input" hidden />
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                </label>
-                <input
-                  type="text"
-                  id="cmd-input"
-                  placeholder="Message JARVIS or type a command..."
-                  autocomplete="off"
-                />
-                <button class="btn-primary" id="btn-send">Send</button>
-              </div>
+            <div class="composer-row">
+              <label class="btn-attach" title="Attach file">
+                <input type="file" id="file-input" hidden />
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              </label>
+              <input
+                type="text"
+                id="cmd-input"
+                placeholder="Ask anything..."
+                autocomplete="off"
+              />
+              <button class="btn-primary" id="btn-send">Send</button>
             </div>
           </div>
         </div>
@@ -99,16 +83,13 @@
       <section class="view" id="view-tasks">
         <div class="page-container">
           <div class="page-head">
-            <div>
-              <h2>Background Tasks</h2>
-              <p class="page-sub">Launch, monitor, and manage autonomous background tasks.</p>
-            </div>
-            <button class="btn-pill" id="btn-clear-tasks">Clear History</button>
+            <h2>Tasks</h2>
+            <button class="btn-pill" id="btn-clear-tasks">Clear</button>
           </div>
 
           <div class="task-create-bar">
-            <input type="text" id="new-task-input" placeholder="Describe a new background task..." />
-            <button class="btn-primary" id="btn-create-task">Start Task</button>
+            <input type="text" id="new-task-input" placeholder="New task..." />
+            <button class="btn-primary" id="btn-create-task">Start</button>
           </div>
 
           <div class="task-grid" id="task-list"></div>
@@ -119,12 +100,9 @@
       <section class="view" id="view-logs">
         <div class="page-container logs-container">
           <div class="page-head">
-            <div>
-              <h2>System Logs</h2>
-              <p class="page-sub">Real-time output from your local Elytra AI backend.</p>
-            </div>
+            <h2>Logs</h2>
             <div class="log-controls">
-              <input type="text" id="log-filter" placeholder="Filter logs..." />
+              <input type="text" id="log-filter" placeholder="Filter..." />
               <button class="btn-pill" id="btn-clear-logs">Clear</button>
             </div>
           </div>
@@ -136,10 +114,7 @@
       <section class="view" id="view-plugins">
         <div class="page-container">
           <div class="page-head">
-            <div>
-              <h2>Plugins</h2>
-              <p class="page-sub">Extensions and capabilities active on your local backend.</p>
-            </div>
+            <h2>Plugins</h2>
           </div>
           <div class="plugin-grid" id="plugin-list"></div>
         </div>
@@ -161,16 +136,14 @@
         <img id="viewer-img" alt="Preview" hidden />
         <video id="viewer-video" controls autoplay muted hidden></video>
       </div>
-      <div class="viewer-content" id="viewer-content">
-        <div class="empty-state">No active content.</div>
-      </div>
+      <div class="viewer-content" id="viewer-content"></div>
     </div>
   </div>
 
   <!-- Confirm Gate Modal -->
   <div class="modal-backdrop" id="confirm-modal" hidden>
     <div class="modal">
-      <div class="modal-badge">CONFIRM ACTION</div>
+      <div class="modal-badge">CONFIRM</div>
       <h3 id="confirm-title"></h3>
       <p id="confirm-detail"></p>
       <div class="modal-actions">
@@ -184,16 +157,16 @@
   <div class="modal-backdrop" id="settings-modal" hidden>
     <div class="modal">
       <div class="modal-header">
-        <h3 id="settings-modal-title">Settings & Setup</h3>
+        <h3 id="settings-modal-title">Settings</h3>
         <button class="btn-icon" id="btn-close-settings">&times;</button>
       </div>
       <div class="form-grid">
         <label>
-          <span>Gemini API Key (stored locally on your PC)</span>
-          <input type="password" id="cfg-api-key" placeholder="AIza... (leave blank to keep existing)" />
+          <span>Gemini API Key</span>
+          <input type="password" id="cfg-api-key" placeholder="AIza..." />
         </label>
         <label>
-          <span>Assistant Name</span>
+          <span>Name</span>
           <input type="text" id="cfg-name" placeholder="JARVIS" />
         </label>
         <label>
@@ -207,7 +180,7 @@
           </select>
         </label>
         <label>
-          <span>Operating System</span>
+          <span>OS</span>
           <select id="cfg-os">
             <option value="Windows">Windows</option>
             <option value="macOS">macOS</option>
@@ -215,7 +188,7 @@
           </select>
         </label>
         <label>
-          <span>Accent Color</span>
+          <span>Color</span>
           <input type="color" id="cfg-color" value="#ffffff" />
         </label>
       </div>

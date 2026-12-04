@@ -806,6 +806,30 @@ export function createCrystalizedBall(container, initialOptions = {}) {
 
   let settings = null;
   let lastColorKey = '';
+  let targetPalette = null;
+  let currentPalette = null;
+
+  const clonePalette = (p) => ({
+    rim: [...p.rim],
+    rimHot: [...p.rimHot],
+    rimMid: [...p.rimMid],
+    rimDeep: [...p.rimDeep],
+    spark: [...p.spark],
+    sparkGlow: [...p.sparkGlow],
+    haze: [...p.haze],
+    edge: [...p.edge],
+    tones: p.tones.map((t) => [...t])
+  });
+
+  const lerpPalette = (cur, tgt, t) => {
+    const keys = ['rim', 'rimHot', 'rimMid', 'rimDeep', 'spark', 'sparkGlow', 'haze', 'edge'];
+    for (const k of keys) {
+      for (let i = 0; i < 3; i++) cur[k][i] += (tgt[k][i] - cur[k][i]) * t;
+    }
+    for (let j = 0; j < 5; j++) {
+      for (let i = 0; i < 3; i++) cur.tones[j][i] += (tgt.tones[j][i] - cur.tones[j][i]) * t;
+    }
+  };
 
   const applyOptions = (next = {}) => {
     opts = { ...opts, ...next };
@@ -814,13 +838,14 @@ export function createCrystalizedBall(container, initialOptions = {}) {
     const tint = pick('color');
     const light = opts.theme === 'light';
     const colorKey = `${tint}|${light}`;
-    let paletteObj = settings ? { light: settings.light, palette: settings.palette } : null;
-    if (colorKey !== lastColorKey || !paletteObj) {
-      paletteObj = { light, palette: buildPalette(parseColor(tint, [0.95, 0.36, 0.82]), light) };
+    if (colorKey !== lastColorKey || !targetPalette) {
+      targetPalette = buildPalette(parseColor(tint, [0.95, 0.36, 0.82]), light);
+      if (!currentPalette) currentPalette = clonePalette(targetPalette);
       lastColorKey = colorKey;
     }
     settings = {
-      ...paletteObj,
+      light,
+      palette: currentPalette,
       size: opts.size,
       strands: pick('strands'),
       crackle: pick('crackle'),
@@ -1243,7 +1268,10 @@ export function createCrystalizedBall(container, initialOptions = {}) {
     }
 
     rebuildDust(s.particleCount);
-    const palette = s.palette;
+    if (currentPalette && targetPalette) {
+      lerpPalette(currentPalette, targetPalette, 1 - Math.exp(-dt * 4.5));
+    }
+    const palette = currentPalette || s.palette;
 
     fieldUniforms.uCenter.value = [width / 2, height / 2];
     fieldUniforms.uRadius.value = radius;

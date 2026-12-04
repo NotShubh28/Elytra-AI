@@ -5,7 +5,7 @@ import { createDock } from './dock.js';
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  let backendPort = localStorage.getItem("elytra_backend_port") || "8765";
+  const backendPort = localStorage.getItem("elytra_backend_port") || "8765";
   const getHttpBase = () => `http://127.0.0.1:${backendPort}`;
   const getWsUrl = () => `ws://127.0.0.1:${backendPort}/ws`;
 
@@ -15,12 +15,21 @@ import { createDock } from './dock.js';
   let currentState = "LISTENING";
   let accentColor = "#ffffff";
   let crystalBall = null;
+  let patternWavesBg = null;
   let dockNav = null;
   let activeView = "chat";
   let runningTaskCount = 0;
   let allLogs = [];
   let activeChatId = "";
   let contentMap = new Map();
+
+  function setConnectedUI(connected) {
+    $("connecting-screen").hidden = connected;
+    $("app-shell").hidden = !connected;
+    if (connected) {
+      window.dispatchEvent(new Event("resize"));
+    }
+  }
 
   // ── WebSocket Connection to Local PC Backend ──────────────────────────
   function connectWS() {
@@ -32,25 +41,16 @@ import { createDock } from './dock.js';
       try { ws.close(); } catch {}
     }
 
-    $("backend-url-label").textContent = getHttpBase();
-    $("backend-port-input").value = backendPort;
-    $("conn-label").textContent = "CONNECTING";
-
     ws = new WebSocket(getWsUrl());
 
     ws.onopen = () => {
-      $("conn-dot").classList.add("online");
-      $("conn-label").textContent = "CONNECTED";
-      $("offline-banner").hidden = true;
+      setConnectedUI(true);
       ws.send(JSON.stringify({ type: "request_snapshot" }));
     };
 
     ws.onclose = () => {
-      $("conn-dot").classList.remove("online");
-      $("conn-label").textContent = "OFFLINE";
-      $("offline-banner").hidden = false;
-      $("orb-state-text").textContent = "WAITING FOR BACKEND";
-      reconnectTimer = setTimeout(connectWS, 2000);
+      setConnectedUI(false);
+      reconnectTimer = setTimeout(connectWS, 1500);
     };
 
     ws.onerror = () => {
@@ -163,15 +163,12 @@ import { createDock } from './dock.js';
         renderContentCards();
         break;
       case "confirm_show":
-        $("confirm-title").textContent = msg.title || "Confirm Action";
+        $("confirm-title").textContent = msg.title || "Confirm";
         $("confirm-detail").textContent = msg.detail || "";
         $("confirm-modal").hidden = false;
         break;
       case "confirm_hide":
         $("confirm-modal").hidden = true;
-        break;
-      case "phone_connected":
-        $("phone-badge").hidden = false;
         break;
       case "config":
         applyConfig(msg.data);
@@ -181,9 +178,7 @@ import { createDock } from './dock.js';
         openSettings(true);
         break;
       case "shutdown":
-        $("conn-dot").classList.remove("online");
-        $("conn-label").textContent = "STOPPED";
-        $("offline-banner").hidden = false;
+        setConnectedUI(false);
         break;
     }
   }
@@ -237,15 +232,12 @@ import { createDock } from './dock.js';
 
   function setState(st) {
     currentState = String(st || "LISTENING").toUpperCase();
-    $("state-label").textContent = currentState;
-    $("state-pill").setAttribute("data-state", currentState);
-    $("orb-state-text").textContent = currentState;
     syncCrystalBall();
   }
 
   function setMutedUI(muted) {
     const btn = $("btn-mute");
-    btn.textContent = muted ? "Muted" : "Mic On";
+    btn.textContent = muted ? "Muted" : "Mic";
     btn.classList.toggle("muted", muted);
   }
 
@@ -312,7 +304,10 @@ import { createDock } from './dock.js';
       const title = document.createElement("span");
       title.className = "chat-item-title";
       title.textContent = c.title || "New Chat";
-      row.onclick = () => sendWS("chat_switch", { chat_id: c.id });
+      row.onclick = () => {
+        sendWS("chat_switch", { chat_id: c.id });
+        $("chat-drawer").hidden = true;
+      };
 
       const del = document.createElement("button");
       del.className = "chat-item-del";
@@ -383,7 +378,7 @@ import { createDock } from './dock.js';
     const card = document.createElement("div");
     card.className = "content-card";
     const h = document.createElement("h4");
-    h.textContent = `Quiz: ${msg.topic || "Practice"}`;
+    h.textContent = msg.topic || "Quiz";
     card.appendChild(h);
 
     const answers = {};
@@ -408,7 +403,7 @@ import { createDock } from './dock.js';
 
     const btn = document.createElement("button");
     btn.className = "btn-primary btn-sm";
-    btn.textContent = "Submit Quiz";
+    btn.textContent = "Submit";
     btn.onclick = () => sendWS("quiz_submit", { answers });
     card.appendChild(btn);
     container.appendChild(card);
@@ -416,10 +411,6 @@ import { createDock } from './dock.js';
 
   function renderContentCards() {
     const container = $("viewer-content");
-    if (contentMap.size === 0) {
-      container.innerHTML = `<div class="empty-state">No active content.</div>`;
-      return;
-    }
     container.innerHTML = "";
     Array.from(contentMap.values()).reverse().forEach((c) => {
       const card = document.createElement("div");
@@ -443,7 +434,7 @@ import { createDock } from './dock.js';
     const list = $("task-list");
     list.innerHTML = "";
     if (!tasks.length) {
-      list.innerHTML = `<div class="empty-state">No background tasks yet.</div>`;
+      list.innerHTML = `<div class="empty-state">No tasks</div>`;
       return;
     }
     tasks.forEach((t) => {
@@ -472,8 +463,8 @@ import { createDock } from './dock.js';
         actions.appendChild(mkTaskBtn("Delete", () => sendWS("task_command", { action: "delete", payload: { task_id: t.id } })));
       }
       if (t.report || t.result || t.error) {
-        actions.appendChild(mkTaskBtn("View Report", () => {
-          showContentCard(`task:${t.id}`, t.title || "Task Report", t.report || t.result || t.error);
+        actions.appendChild(mkTaskBtn("Report", () => {
+          showContentCard(`task:${t.id}`, t.title || "Report", t.report || t.result || t.error);
           openViewer();
         }));
       }
@@ -510,7 +501,7 @@ import { createDock } from './dock.js';
     const list = $("plugin-list");
     list.innerHTML = "";
     if (!plugins.length) {
-      list.innerHTML = `<div class="empty-state">No plugins reported.</div>`;
+      list.innerHTML = `<div class="empty-state">No plugins</div>`;
       return;
     }
     plugins.forEach((p) => {
@@ -519,7 +510,7 @@ import { createDock } from './dock.js';
       card.innerHTML = `
         <div class="task-top">
           <span class="task-title">${escapeHtml(p.name || p.id || "Plugin")}</span>
-          <span class="badge ${p.enabled ? "completed" : ""}">${p.enabled ? "Enabled" : "Disabled"}</span>
+          <span class="badge ${p.enabled ? "completed" : ""}">${p.enabled ? "On" : "Off"}</span>
         </div>
         <div style="font-size:12px;color:var(--muted);line-height:1.45">${escapeHtml(p.description || "")}</div>
       `;
@@ -532,7 +523,7 @@ import { createDock } from './dock.js';
   }
 
   function openSettings(isReconfig = false) {
-    $("settings-modal-title").textContent = isReconfig ? "API Key & Initial Setup" : "Settings";
+    $("settings-modal-title").textContent = isReconfig ? "Setup" : "Settings";
     $("settings-modal").hidden = false;
   }
 
@@ -540,7 +531,7 @@ import { createDock } from './dock.js';
   function initPatternWavesBg() {
     const bg = $("pattern-waves-bg");
     if (!bg) return;
-    createPatternWaves(bg, {
+    patternWavesBg = createPatternWaves(bg, {
       preset: "silk",
       color: "#ffffff",
       backgroundColor: "#000000",
@@ -556,10 +547,10 @@ import { createDock } from './dock.js';
     crystalBall = createCrystalizedBall(container, {
       preset: "eclipse",
       color: accentColor,
-      size: 0.82,
-      crackle: 0.65,
+      size: 0.78,
+      crackle: 0.55,
       fill: 0.5,
-      particleCount: 14000,
+      particleCount: 15000,
       interactive: true,
       hoverStrength: 0.7,
     });
@@ -569,66 +560,68 @@ import { createDock } from './dock.js';
   function syncCrystalBall() {
     if (!crystalBall) return;
     const lvl = Math.max(0, Math.min(1, Number(audioLevel) || 0));
+    const pulseSize = 0.76 + lvl * 0.14;
+
     if (currentState === "SPEAKING") {
       crystalBall.update({
         color: "#22c55e",
+        size: pulseSize,
         motion: "rise",
-        crackle: 0.65 + lvl * 0.65,
-        flares: 0.55 + lvl * 0.5,
-        glow: 0.9 + lvl * 0.6,
-        sparks: 0.5 + lvl * 0.5,
-        speed: 1.1 + lvl * 1.1,
-        dustSpeed: 1.2 + lvl * 1.0,
+        crackle: 0.65 + lvl * 0.8,
+        flares: 0.55 + lvl * 0.6,
+        glow: 0.9 + lvl * 0.75,
+        sparks: 0.5 + lvl * 0.6,
+        speed: 1.1 + lvl * 1.4,
+        dustSpeed: 1.2 + lvl * 1.2,
       });
     } else if (currentState === "THINKING") {
       crystalBall.update({
         color: "#f59e0b",
+        size: 0.78 + lvl * 0.06,
         motion: "orbit",
         crackle: 0.85,
         flares: 0.75,
-        glow: 1.0,
+        glow: 1.05,
         sparks: 0.7,
-        speed: 1.4,
+        speed: 1.45,
         dustSpeed: 1.5,
       });
     } else if (currentState === "SLEEPING") {
       crystalBall.update({
         color: "#52525b",
+        size: 0.72,
         motion: "fall",
-        crackle: 0.25,
-        flares: 0.25,
-        glow: 0.45,
-        sparks: 0.15,
-        speed: 0.5,
-        dustSpeed: 0.5,
+        crackle: 0.2,
+        flares: 0.2,
+        glow: 0.4,
+        sparks: 0.1,
+        speed: 0.45,
+        dustSpeed: 0.45,
       });
     } else {
       crystalBall.update({
         color: accentColor || "#ffffff",
+        size: pulseSize,
         motion: "rise",
-        crackle: 0.55 + lvl * 0.55,
-        flares: 0.45 + lvl * 0.35,
-        glow: 0.8 + lvl * 0.4,
-        sparks: 0.4 + lvl * 0.35,
-        speed: 0.9 + lvl * 0.6,
-        dustSpeed: 0.9 + lvl * 0.5,
+        crackle: 0.5 + lvl * 0.75,
+        flares: 0.4 + lvl * 0.45,
+        glow: 0.8 + lvl * 0.55,
+        sparks: 0.35 + lvl * 0.45,
+        speed: 0.85 + lvl * 0.9,
+        dustSpeed: 0.85 + lvl * 0.7,
       });
     }
   }
 
   // ── UI Event Bindings ─────────────────────────────────────────────────
   function bindEvents() {
+    $("btn-chats-drawer").onclick = () => {
+      $("chat-drawer").hidden = !$("chat-drawer").hidden;
+    };
+    $("btn-close-drawer").onclick = () => { $("chat-drawer").hidden = true; };
+
     $("btn-viewer-open").onclick = () => openViewer();
     $("btn-close-viewer").onclick = () => { $("viewer-modal").hidden = true; };
-
-    $("btn-reconnect").onclick = () => {
-      const p = ($("backend-port-input").value || "").trim();
-      if (/^\d+$/.test(p)) {
-        backendPort = p;
-        localStorage.setItem("elytra_backend_port", p);
-      }
-      connectWS();
-    };
 
     $("btn-send").onclick = sendCommand;
     $("cmd-input").onkeydown = (e) => {
@@ -657,7 +650,10 @@ import { createDock } from './dock.js';
     ptt.onmouseup = () => sendWS("push_to_talk", { active: false });
     ptt.onmouseleave = () => sendWS("push_to_talk", { active: false });
 
-    $("btn-new-chat").onclick = () => sendWS("chat_create", { title: "" });
+    $("btn-new-chat").onclick = () => {
+      sendWS("chat_create", { title: "" });
+      $("chat-drawer").hidden = true;
+    };
     $("btn-clear-file").onclick = () => sendWS("clear_file");
 
     $("file-input").onchange = async (e) => {
@@ -687,7 +683,6 @@ import { createDock } from './dock.js';
     $("btn-confirm-accept").onclick = () => sendWS("confirm_response", { accepted: true });
     $("btn-confirm-cancel").onclick = () => sendWS("confirm_response", { accepted: false });
 
-    $("btn-settings").onclick = () => openSettings(false);
     $("btn-close-settings").onclick = () => { $("settings-modal").hidden = true; };
     $("btn-save-settings").onclick = () => {
       const payload = {
