@@ -49,18 +49,22 @@
 
     <!-- Main Standalone View Stage -->
     <main class="stage">
-      <!-- 1. CHAT PAGE (Orb Dead-Center) -->
+      <!-- 1. CHAT PAGE (Split: Orb Left | Divider | Chat Right) -->
       <section class="view active" id="view-chat">
-        <div class="chat-center-wrap">
-          <div class="orb-center-stage">
+        <div class="chat-split">
+          <div class="split-left">
             <div id="crystalized-ball-root" class="crystalized-ball"></div>
           </div>
 
-          <div class="chat-feed" id="chat-feed"></div>
+          <div class="split-divider" aria-hidden="true"></div>
 
-          <div class="composer">
-            <input type="file" id="file-input" hidden />
-            <div id="prompt-bar-root"></div>
+          <div class="split-right">
+            <div class="chat-feed" id="chat-feed"></div>
+
+            <div class="composer">
+              <input type="file" id="file-input" hidden />
+              <div id="prompt-bar-root"></div>
+            </div>
           </div>
         </div>
       </section>

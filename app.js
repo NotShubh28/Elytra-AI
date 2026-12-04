@@ -333,14 +333,15 @@ import { createPromptBar } from './prompt-bar.js';
   function appendChatMessage(raw) {
     const text = String(raw || "").trim();
     if (!text) return;
+    const upper = text.toUpperCase();
     const feed = $("chat-feed");
     const div = document.createElement("div");
 
-    if (text.startsWith("YOU:")) {
+    if (upper.startsWith("YOU:")) {
       div.className = "msg msg-u";
       div.innerHTML = `<div class="msg-lbl">You</div>`;
       div.append(document.createTextNode(text.slice(4).trim()));
-    } else if (text.startsWith("SYS:")) {
+    } else if (upper.startsWith("SYS:")) {
       div.className = "msg msg-sys";
       div.textContent = text.slice(4).trim();
     } else {
