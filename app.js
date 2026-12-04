@@ -1,6 +1,7 @@
 import { createCrystalizedBall } from './crystalized-ball.js';
 import { createPatternWaves } from './pattern-waves.js';
 import { createDock } from './dock.js';
+import { createPromptBar } from './prompt-bar.js';
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -17,6 +18,7 @@ import { createDock } from './dock.js';
   let crystalBall = null;
   let patternWavesBg = null;
   let dockNav = null;
+  let promptBar = null;
   let activeView = "chat";
   let runningTaskCount = 0;
   let allLogs = [];
@@ -111,10 +113,9 @@ import { createDock } from './dock.js';
         break;
       case "file_selected":
         if (msg.name) {
-          $("file-pill-name").textContent = msg.name;
-          $("file-pill").hidden = false;
+          promptBar?.addAttachment(msg.name);
         } else {
-          $("file-pill").hidden = true;
+          promptBar?.clearAttachments();
         }
         break;
       case "tasks":
@@ -200,8 +201,7 @@ import { createDock } from './dock.js';
       if (!s.config.ready) openSettings(true);
     }
     if (s.current_file) {
-      $("file-pill-name").textContent = s.current_file;
-      $("file-pill").hidden = false;
+      promptBar?.addAttachment(s.current_file);
     }
     if (Array.isArray(s.content) && s.content.length) {
       s.content.forEach((c) => contentMap.set(c.key, c));
@@ -233,6 +233,7 @@ import { createDock } from './dock.js';
   function setState(st) {
     currentState = String(st || "LISTENING").toUpperCase();
     syncCrystalBall();
+    promptBar?.update({ busy: currentState === "THINKING" || currentState === "SPEAKING" });
   }
 
   function setMutedUI(muted) {
@@ -613,6 +614,40 @@ import { createDock } from './dock.js';
     }
   }
 
+  function initPromptBar() {
+    const host = $("prompt-bar-root");
+    if (!host) return;
+    promptBar = createPromptBar(host, {
+      placeholder: "Ask anything",
+      background: "#0d0d10",
+      color: "#f5f5f5",
+      menuBackground: "#141418",
+      sparkColor: "#b39dff",
+      width: 640,
+      radius: 18,
+      onSend: (text) => {
+        if (text) sendWS("text_command", { text });
+      },
+      onStop: () => sendWS("interrupt"),
+      onAttach: () => new Promise((resolve) => {
+        const inp = $("file-input");
+        const onPick = async (e) => {
+          inp.removeEventListener("change", onPick);
+          const file = e.target.files[0];
+          if (!file) { resolve(null); return; }
+          const fd = new FormData();
+          fd.append("file", file);
+          await fetch(`${getHttpBase()}/api/upload`, { method: "POST", body: fd });
+          e.target.value = "";
+          resolve(file.name);
+        };
+        inp.addEventListener("change", onPick, { once: true });
+        inp.click();
+      }),
+      onClearAttachment: () => sendWS("clear_file"),
+    });
+  }
+
   // ── UI Event Bindings ─────────────────────────────────────────────────
   function bindEvents() {
     $("btn-chats-drawer").onclick = () => {
@@ -622,19 +657,6 @@ import { createDock } from './dock.js';
 
     $("btn-viewer-open").onclick = () => openViewer();
     $("btn-close-viewer").onclick = () => { $("viewer-modal").hidden = true; };
-
-    $("btn-send").onclick = sendCommand;
-    $("cmd-input").onkeydown = (e) => {
-      if (e.key === "Enter") sendCommand();
-    };
-
-    function sendCommand() {
-      const inp = $("cmd-input");
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = "";
-      sendWS("text_command", { text });
-    }
 
     $("btn-mute").onclick = () => sendWS("toggle_mute");
     $("btn-wake").onclick = () => sendWS("wake_manual");
@@ -653,16 +675,6 @@ import { createDock } from './dock.js';
     $("btn-new-chat").onclick = () => {
       sendWS("chat_create", { title: "" });
       $("chat-drawer").hidden = true;
-    };
-    $("btn-clear-file").onclick = () => sendWS("clear_file");
-
-    $("file-input").onchange = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const fd = new FormData();
-      fd.append("file", file);
-      await fetch(`${getHttpBase()}/api/upload`, { method: "POST", body: fd });
-      e.target.value = "";
     };
 
     $("btn-create-task").onclick = () => {
@@ -701,6 +713,7 @@ import { createDock } from './dock.js';
   }
 
   bindEvents();
+  initPromptBar();
   initDock();
   initPatternWavesBg();
   initCrystalizedBall();

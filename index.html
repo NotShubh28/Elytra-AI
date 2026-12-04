@@ -6,6 +6,7 @@
   <title>Elytra AI</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="dock.css" />
+  <link rel="stylesheet" href="prompt-bar.css" />
 </head>
 <body>
   <!-- Pure Black Connecting Screen (tiny circular white progress ring only) -->
@@ -58,23 +59,8 @@
           <div class="chat-feed" id="chat-feed"></div>
 
           <div class="composer">
-            <div class="file-pill" id="file-pill" hidden>
-              <span id="file-pill-name"></span>
-              <button id="btn-clear-file" title="Remove attachment">&times;</button>
-            </div>
-            <div class="composer-row">
-              <label class="btn-attach" title="Attach file">
-                <input type="file" id="file-input" hidden />
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-              </label>
-              <input
-                type="text"
-                id="cmd-input"
-                placeholder="Ask anything..."
-                autocomplete="off"
-              />
-              <button class="btn-primary" id="btn-send">Send</button>
-            </div>
+            <input type="file" id="file-input" hidden />
+            <div id="prompt-bar-root"></div>
           </div>
         </div>
       </section>
