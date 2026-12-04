@@ -12,7 +12,7 @@ import { createPatternWaves } from './pattern-waves.js';
   let reconnectTimer = null;
   let audioLevel = 0;
   let currentState = "LISTENING";
-  let accentColor = "#6366f1";
+  let accentColor = "#ffffff";
   let crystalBall = null;
   let allLogs = [];
   let activeChatId = "";
@@ -30,22 +30,22 @@ import { createPatternWaves } from './pattern-waves.js';
 
     $("backend-url-label").textContent = getHttpBase();
     $("backend-port-input").value = backendPort;
-    $("conn-label").textContent = "CONNECTING...";
+    $("conn-label").textContent = "CONNECTING";
 
     ws = new WebSocket(getWsUrl());
 
     ws.onopen = () => {
       $("conn-dot").classList.add("online");
-      $("conn-label").textContent = "LOCAL PC CONNECTED";
+      $("conn-label").textContent = "CONNECTED";
       $("offline-banner").hidden = true;
       ws.send(JSON.stringify({ type: "request_snapshot" }));
     };
 
     ws.onclose = () => {
       $("conn-dot").classList.remove("online");
-      $("conn-label").textContent = "BACKEND OFFLINE";
+      $("conn-label").textContent = "OFFLINE";
       $("offline-banner").hidden = false;
-      $("orb-state-text").textContent = "Waiting for local backend...";
+      $("orb-state-text").textContent = "WAITING FOR BACKEND";
       reconnectTimer = setTimeout(connectWS, 2000);
     };
 
@@ -118,7 +118,7 @@ import { createPatternWaves } from './pattern-waves.js';
         break;
       case "content":
         showContentCard(msg.key, msg.title, msg.text);
-        switchTab("viewer");
+        openViewer();
         break;
       case "camera_frame":
       case "image":
@@ -126,7 +126,8 @@ import { createPatternWaves } from './pattern-waves.js';
         $("viewer-video").hidden = true;
         $("viewer-img").hidden = false;
         $("viewer-img").src = msg.data;
-        if (msg.type === "image") switchTab("viewer");
+        $("btn-viewer-open").hidden = false;
+        if (msg.type === "image") openViewer();
         break;
       case "video_open":
         $("viewer-media").hidden = false;
@@ -134,7 +135,8 @@ import { createPatternWaves } from './pattern-waves.js';
         $("viewer-video").hidden = false;
         $("viewer-video").src = msg.source;
         $("viewer-video").muted = !!msg.muted;
-        switchTab("viewer");
+        $("btn-viewer-open").hidden = false;
+        openViewer();
         break;
       case "video_close":
         $("viewer-video").pause();
@@ -146,11 +148,11 @@ import { createPatternWaves } from './pattern-waves.js';
         break;
       case "review":
         showReviewCard(msg);
-        switchTab("viewer");
+        openViewer();
         break;
       case "quiz_show":
         showQuizCard(msg);
-        switchTab("viewer");
+        openViewer();
         break;
       case "quiz_hide":
         contentMap.delete("__quiz__");
@@ -176,7 +178,7 @@ import { createPatternWaves } from './pattern-waves.js';
         break;
       case "shutdown":
         $("conn-dot").classList.remove("online");
-        $("conn-label").textContent = "BACKEND STOPPED";
+        $("conn-label").textContent = "STOPPED";
         $("offline-banner").hidden = false;
         break;
     }
@@ -202,9 +204,10 @@ import { createPatternWaves } from './pattern-waves.js';
       $("file-pill-name").textContent = s.current_file;
       $("file-pill").hidden = false;
     }
-    if (Array.isArray(s.content)) {
+    if (Array.isArray(s.content) && s.content.length) {
       s.content.forEach((c) => contentMap.set(c.key, c));
       renderContentCards();
+      $("btn-viewer-open").hidden = false;
     }
     if (s.confirm) {
       $("confirm-title").textContent = s.confirm.title || "";
@@ -224,7 +227,6 @@ import { createPatternWaves } from './pattern-waves.js';
     if (cfg.ui_color) {
       accentColor = cfg.ui_color;
       $("cfg-color").value = cfg.ui_color;
-      document.documentElement.style.setProperty("--accent", cfg.ui_color);
       syncCrystalBall();
     }
   }
@@ -239,8 +241,23 @@ import { createPatternWaves } from './pattern-waves.js';
 
   function setMutedUI(muted) {
     const btn = $("btn-mute");
-    btn.textContent = muted ? "Mic Muted" : "Mic On";
+    btn.textContent = muted ? "Muted" : "Mic On";
     btn.classList.toggle("muted", muted);
+  }
+
+  // ── Dock Navigation ───────────────────────────────────────────────────
+  function switchView(name) {
+    document.querySelectorAll("#bottom-dock .dock-item").forEach((b) => {
+      b.classList.toggle("active", b.dataset.view === name);
+    });
+    document.querySelectorAll(".stage .view").forEach((v) => {
+      v.classList.toggle("active", v.id === `view-${name}`);
+    });
+  }
+
+  function openViewer() {
+    $("btn-viewer-open").hidden = false;
+    $("viewer-modal").hidden = false;
   }
 
   // ── Chats & Messages ──────────────────────────────────────────────────
@@ -337,14 +354,18 @@ import { createPatternWaves } from './pattern-waves.js';
       const inp = document.createElement("input");
       inp.style.width = "100%";
       inp.style.marginTop = "4px";
-      inp.style.padding = "6px";
+      inp.style.padding = "7px 10px";
+      inp.style.background = "rgba(255,255,255,0.05)";
+      inp.style.border = "1px solid rgba(255,255,255,0.12)";
+      inp.style.borderRadius = "8px";
+      inp.style.color = "#fff";
       inp.oninput = () => { answers[String(idx)] = inp.value; };
       wrap.appendChild(inp);
       card.appendChild(wrap);
     });
 
     const btn = document.createElement("button");
-    btn.className = "btn-small";
+    btn.className = "btn-primary btn-sm";
     btn.textContent = "Submit Quiz";
     btn.onclick = () => sendWS("quiz_submit", { answers });
     card.appendChild(btn);
@@ -354,7 +375,7 @@ import { createPatternWaves } from './pattern-waves.js';
   function renderContentCards() {
     const container = $("viewer-content");
     if (contentMap.size === 0) {
-      container.innerHTML = `<div class="empty-state">Content, previews, reviews, and quizzes appear here.</div>`;
+      container.innerHTML = `<div class="empty-state">No active content.</div>`;
       return;
     }
     container.innerHTML = "";
@@ -406,7 +427,7 @@ import { createPatternWaves } from './pattern-waves.js';
       if (t.report || t.result || t.error) {
         actions.appendChild(mkTaskBtn("View Report", () => {
           showContentCard(`task:${t.id}`, t.title || "Task Report", t.report || t.result || t.error);
-          switchTab("viewer");
+          openViewer();
         }));
       }
 
@@ -417,7 +438,7 @@ import { createPatternWaves } from './pattern-waves.js';
 
   function mkTaskBtn(label, fn) {
     const b = document.createElement("button");
-    b.className = "btn-small btn-ghost";
+    b.className = "btn-pill";
     b.textContent = label;
     b.onclick = fn;
     return b;
@@ -453,7 +474,7 @@ import { createPatternWaves } from './pattern-waves.js';
           <span class="task-title">${escapeHtml(p.name || p.id || "Plugin")}</span>
           <span class="badge ${p.enabled ? "completed" : ""}">${p.enabled ? "Enabled" : "Disabled"}</span>
         </div>
-        <div style="font-size:11px;color:var(--muted)">${escapeHtml(p.description || "")}</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.45">${escapeHtml(p.description || "")}</div>
       `;
       list.appendChild(card);
     });
@@ -463,32 +484,35 @@ import { createPatternWaves } from './pattern-waves.js';
     return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
-  // ── Tabs & Modals ─────────────────────────────────────────────────────
-  function switchTab(name) {
-    document.querySelectorAll("#inspector-tabs .tab").forEach((t) => {
-      t.classList.toggle("active", t.dataset.tab === name);
-    });
-    document.querySelectorAll(".tab-pane").forEach((p) => {
-      p.classList.toggle("active", p.id === `pane-${name}`);
-    });
-  }
-
   function openSettings(isReconfig = false) {
     $("settings-modal-title").textContent = isReconfig ? "API Key & Initial Setup" : "Settings";
     $("settings-modal").hidden = false;
   }
 
-  // ── CrystalizedBall (ReactBits WebGL2) ─────────────────────────────────
+  // ── CrystalizedBall & PatternWaves ────────────────────────────────────
+  function initPatternWavesBg() {
+    const bg = $("pattern-waves-bg");
+    if (!bg) return;
+    createPatternWaves(bg, {
+      preset: "silk",
+      color: "#ffffff",
+      backgroundColor: "#000000",
+      fade: "edges",
+      opacity: 0.35,
+      interactive: false,
+    });
+  }
+
   function initCrystalizedBall() {
     const container = $("crystalized-ball-root");
     if (!container) return;
     crystalBall = createCrystalizedBall(container, {
-      preset: "plasma",
+      preset: "eclipse",
       color: accentColor,
-      size: 0.8,
-      crackle: 0.7,
+      size: 0.82,
+      crackle: 0.65,
       fill: 0.5,
-      particleCount: 15000,
+      particleCount: 14000,
       interactive: true,
       hoverStrength: 0.7,
     });
@@ -522,7 +546,7 @@ import { createPatternWaves } from './pattern-waves.js';
       });
     } else if (currentState === "SLEEPING") {
       crystalBall.update({
-        color: "#64748b",
+        color: "#52525b",
         motion: "fall",
         crackle: 0.25,
         flares: 0.25,
@@ -533,7 +557,7 @@ import { createPatternWaves } from './pattern-waves.js';
       });
     } else {
       crystalBall.update({
-        color: accentColor || "#6366f1",
+        color: accentColor || "#ffffff",
         motion: "rise",
         crackle: 0.55 + lvl * 0.55,
         flares: 0.45 + lvl * 0.35,
@@ -547,9 +571,12 @@ import { createPatternWaves } from './pattern-waves.js';
 
   // ── UI Event Bindings ─────────────────────────────────────────────────
   function bindEvents() {
-    document.querySelectorAll("#inspector-tabs .tab").forEach((t) => {
-      t.onclick = () => switchTab(t.dataset.tab);
+    document.querySelectorAll("#bottom-dock .dock-item").forEach((btn) => {
+      btn.onclick = () => switchView(btn.dataset.view);
     });
+
+    $("btn-viewer-open").onclick = () => openViewer();
+    $("btn-close-viewer").onclick = () => { $("viewer-modal").hidden = true; };
 
     $("btn-reconnect").onclick = () => {
       const p = ($("backend-port-input").value || "").trim();
@@ -633,19 +660,6 @@ import { createPatternWaves } from './pattern-waves.js';
       $("cfg-api-key").value = "";
       $("settings-modal").hidden = true;
     };
-  }
-
-  function initPatternWavesBg() {
-    const bg = $("pattern-waves-bg");
-    if (!bg) return;
-    createPatternWaves(bg, {
-      preset: "silk",
-      color: "#ffffff",
-      backgroundColor: "#000000",
-      fade: "edges",
-      opacity: 0.35,
-      interactive: false,
-    });
   }
 
   bindEvents();
